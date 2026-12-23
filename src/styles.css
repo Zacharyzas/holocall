@@ -1,0 +1,138 @@
+/* The look: a dark room at night with one warm, lit window. */
+:root {
+  color-scheme: dark;
+  --night: #0b0e14;
+  --glass: rgb(17 21 31 / 0.78);
+  --line: rgb(255 255 255 / 0.1);
+  --text: #eef0f4;
+  --muted: #9aa3b5;
+  --lamp: #ffb866;
+  --good: #7ddba3;
+  --bad: #ff8f7d;
+  font-family: system-ui, -apple-system, sans-serif;
+  font-size: 15px;
+  line-height: 1.45;
+}
+
+* { box-sizing: border-box; margin: 0; }
+[hidden] { display: none !important; }
+
+body {
+  background: var(--night);
+  color: var(--text);
+  min-height: 100dvh;
+  -webkit-font-smoothing: antialiased;
+}
+
+button, select {
+  font: inherit;
+  color: inherit;
+  border: 1px solid transparent;
+  border-radius: 10px;
+  background: transparent;
+  min-height: 38px;
+  padding: 0 16px;
+  cursor: pointer;
+  transition: background 0.15s, color 0.15s;
+}
+button:hover { background: rgb(255 255 255 / 0.08); }
+button:disabled { opacity: 0.55; cursor: default; }
+:focus-visible { outline: 2px solid var(--lamp); outline-offset: 2px; }
+button[aria-pressed='true'] { background: var(--lamp); color: #22160a; font-weight: 600; }
+
+.primary { background: var(--lamp); color: #22160a; font-weight: 650; min-height: 48px; padding: 0 26px; }
+.primary:hover:not(:disabled) { background: #ffc884; }
+.secondary { border-color: var(--line); min-height: 48px; }
+.quiet { color: var(--muted); padding: 0 10px; margin-left: -10px; font-size: 13px; min-height: 32px; }
+
+.wordmark { font-weight: 700; font-size: 18px; letter-spacing: -0.02em; }
+.wordmark span { color: var(--muted); font-weight: 500; }
+.status { color: var(--muted); min-height: 1.5em; }
+.status.bad { color: var(--bad); }
+
+/* ---------- Mirror page ---------- */
+.mirror-page { overflow: hidden; }
+#stage { position: fixed; inset: 0; width: 100%; height: 100%; touch-action: none; }
+#stage.draggable { cursor: grab; }
+#stage.dragging { cursor: grabbing; }
+
+.welcome {
+  position: fixed; inset: 0; z-index: 2;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 16px;
+  padding: 24px; text-align: center; background: var(--night);
+  transition: opacity 0.7s;
+}
+.welcome.done { opacity: 0; pointer-events: none; }
+.welcome h1 { font-size: clamp(44px, 8vw, 76px); line-height: 1; letter-spacing: -0.035em; }
+.welcome p { max-width: 38ch; color: var(--muted); }
+.welcome .primary { margin-top: 10px; }
+
+/* A window seen from the side, its light spilling into the room. */
+.welcome-window { width: 92px; height: 116px; perspective: 260px; margin-bottom: 12px; }
+.welcome-window i {
+  display: block; width: 100%; height: 100%; border-radius: 6px;
+  background: linear-gradient(160deg, #ffd9a3, var(--lamp) 60%, #d9843a);
+  box-shadow: 0 0 90px 12px rgb(255 184 102 / 0.32);
+  transform: rotateY(-34deg);
+  animation: look-around 7s ease-in-out infinite alternate;
+}
+@keyframes look-around { to { transform: rotateY(34deg); } }
+
+#interface { transition: opacity 0.25s; }
+.clean #interface { opacity: 0; pointer-events: none; }
+#interface > .wordmark { position: fixed; top: 20px; left: 24px; text-shadow: 0 1px 12px rgb(0 0 0 / 0.6); }
+
+.panel, .dock {
+  background: var(--glass);
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+}
+.panel { padding: 16px 18px; }
+#interface .panel {
+  position: fixed; top: 16px; right: 16px; width: 252px;
+  max-height: calc(100dvh - 32px); overflow-y: auto;
+}
+.panel h2 { font-size: 14px; font-weight: 650; margin-bottom: 10px; }
+.panel .quiet + h2 { margin-top: 10px; padding-top: 14px; border-top: 1px solid var(--line); }
+
+.field { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 2px 8px; margin-bottom: 12px; font-size: 13px; }
+.field output { color: var(--muted); font-variant-numeric: tabular-nums; }
+.field input { grid-column: 1 / -1; width: 100%; accent-color: var(--lamp); height: 22px; cursor: pointer; }
+.field select { background: rgb(255 255 255 / 0.07); min-height: 32px; padding: 0 8px; }
+
+dl { display: grid; grid-template-columns: auto 1fr; gap: 5px 14px; font-size: 13px; }
+dt { color: var(--muted); }
+dd { text-align: right; font-variant-numeric: tabular-nums; }
+dd.good { color: var(--good); }
+dd.bad { color: var(--bad); }
+
+.dock { position: fixed; bottom: 24px; left: 50%; translate: -50% 0; display: flex; gap: 6px; padding: 6px; }
+.dock button { white-space: nowrap; }
+.segments { display: flex; border-radius: 10px; background: rgb(255 255 255 / 0.06); }
+.hint {
+  position: fixed; bottom: 92px; left: 50%; translate: -50% 0; width: max-content; max-width: 90vw;
+  text-align: center; text-shadow: 0 1px 10px rgb(0 0 0 / 0.9); transition: opacity 0.6s;
+}
+.hint.faded { opacity: 0; }
+
+@media (max-width: 720px) {
+  #interface .panel { display: none; }
+  .dock button { padding: 0 10px; font-size: 13px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .welcome-window i { animation: none; }
+}
+
+/* ---------- Phone test page ---------- */
+.phone-page main {
+  max-width: 460px; margin: 0 auto;
+  padding: max(16px, env(safe-area-inset-top)) 16px max(20px, env(safe-area-inset-bottom));
+  display: grid; gap: 12px;
+}
+.viewfinder { position: relative; height: 52dvh; border-radius: 18px; overflow: hidden; background: #131826; }
+/* Mirrored, because that is how everyone expects to see themselves. */
+.viewfinder video, .viewfinder canvas { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; transform: scaleX(-1); }
+.tilt { position: absolute; right: 14px; bottom: 14px; width: 76px; height: 76px; border-radius: 50%; border: 2px solid rgb(255 255 255 / 0.7); background: rgb(11 14 20 / 0.5); }
+.tilt i { position: absolute; left: 50%; top: 50%; width: 20px; height: 20px; margin: -10px; border-radius: 50%; background: var(--lamp); }

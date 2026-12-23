@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#0b0e14" />
+    <title>HoloCall · Mirror</title>
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230b0e14'/%3E%3Cpath d='M8 9l16-3v20L8 23z' fill='%23ffb866'/%3E%3C/svg%3E" />
+    <link rel="stylesheet" href="/src/styles.css" />
+  </head>
+  <body class="mirror-page">
+    <canvas id="stage" aria-label="Your webcam picture in 3D"></canvas>
+    <video id="camera" muted playsinline hidden></video>
+
+    <section id="welcome" class="welcome">
+      <div class="welcome-window" aria-hidden="true"><i></i></div>
+      <h1>HoloCall</h1>
+      <p>See yourself in 3D with an ordinary webcam. Your video stays on this computer.</p>
+      <button id="start" class="primary">Turn on camera</button>
+      <p id="status" class="status" role="status"></p>
+    </section>
+
+    <div id="interface" hidden>
+      <header class="wordmark">HoloCall</header>
+
+      <aside class="panel">
+        <h2>Tuning</h2>
+        <div id="sliders"></div>
+        <label class="field">
+          <span>AI detail</span>
+          <select id="detail">
+            <option value="fast">Fast</option>
+            <option value="balanced">Balanced</option>
+            <option value="sharp">Sharp</option>
+          </select>
+        </label>
+        <button id="reset-settings" class="quiet">Reset tuning</button>
+        <h2>Debug</h2>
+        <dl id="debug"></dl>
+      </aside>
+
+      <nav class="dock" aria-label="View">
+        <div class="segments">
+          <button id="mode-turn" aria-pressed="true">Drag to turn</button>
+          <button id="mode-window" aria-pressed="false">Window</button>
+        </div>
+        <button id="depth-view" aria-pressed="false">AI depth view</button>
+        <button id="recenter">Recenter</button>
+      </nav>
+      <p id="hint" class="hint" role="status"></p>
+    </div>
+    <script type="module" src="/src/mirror/main.ts"></script>
+  </body>
+</html>
