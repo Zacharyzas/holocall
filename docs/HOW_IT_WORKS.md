@@ -50,7 +50,21 @@ terrible. We fix it with **two layers**:
   so over time it sees most of it, and we remember what we saw. Spots we have never seen are
   filled with nearby colors.
 
-### 4. The window: off-axis projection
+### 4. The 3D box
+
+If you look at the picture straight on and nothing moves, it looks like ordinary video. That is
+correct: one eye standing still can't see depth in real life either. Two things make the 3D
+obvious:
+
+- **Movement.** The view sways gently until you drag it or switch to window mode.
+- **Straight lines.** We put the person inside a box with a grid on its walls. Your brain is
+  excellent at reading lines that run into the distance. In window mode the opening of the box is
+  exactly the size of the screen, so the edges of the screen become a window frame.
+
+**My room** shows the real background instead (the two-layer method above). It works best with
+the wall far behind you. With a sofa right at your back there is little depth to show.
+
+### 5. The window: off-axis projection
 
 Hold up an empty picture frame and look through it. Move your head left, and you see more of
 what is on the right. The frame stays still, but the *slanted pyramid* from your eye to its four
@@ -60,7 +74,7 @@ A normal 3D camera always uses a straight, symmetric pyramid. We compute the sla
 your real head position, sixty times per second. This is called *off-axis projection*. It is
 about ten lines in `windowCamera.ts`, and it is the heart of the illusion.
 
-### 5. Finding your head with one camera
+### 6. Finding your head with one camera
 
 The face AI finds 478 points on your face. The outer corners of adult eyes are about 9 cm apart.
 Things look smaller when they are further away, so measuring how far apart those corners *look*
@@ -70,7 +84,7 @@ where your face is in the picture.
 The result jitters a little. The One Euro filter calms it: strong smoothing when you hold still,
 almost none when you move fast, so it feels steady and quick at the same time.
 
-### 6. Staying fast
+### 7. Staying fast
 
 - **A second thread.** The heavy AI runs in a *Web Worker*, so the picture keeps moving smoothly
   while the AI thinks.
@@ -81,7 +95,7 @@ almost none when you move fast, so it feels steady and quick at the same time.
 - **Frame and depth travel together.** We show each video frame only with its own depth map.
   Otherwise, when you move, the picture would slide off its own shape.
 
-### 7. WebRTC signaling (comes in Phase 2)
+### 8. WebRTC signaling (comes in Phase 2)
 
 Two devices can send video straight to each other (that is WebRTC), but first they must find
 each other. A small server passes a few notes between them ("here is my address"), like a friend
@@ -103,7 +117,7 @@ who swaps two phone numbers. After that, the call no longer needs the friend.
 | `depthMath.ts` | Removes pulsing and flicker |
 | `messages.ts` | The exact shape of the messages between both threads |
 | **`src/render/`** | **The 3D drawing** |
-| `hologram.ts` | Builds both layers and draws them |
+| `hologram.ts` | Builds the person, the box and the room, and draws them |
 | `shaders.ts` | The programs that run on the graphics chip |
 | `roomMemory.ts` | Remembers the wall behind the person |
 | `windowCamera.ts` | Off-axis projection |

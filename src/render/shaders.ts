@@ -11,11 +11,12 @@ const placeInSpace = /* glsl */ `
   uniform float uFocus;      // depth value that sits exactly on the glass (the person)
   uniform float uStrength;   // cm between depth 0 and depth 1
   uniform float uEyeDistance;
+  uniform float uPush;       // cm to move everything back, behind the glass
   uniform float uMirror;     // -1 = mirrored like a bathroom mirror, 1 = normal
 
   vec3 placeInSpace(vec2 uv, float depth) {
     vec2 flat2d = vec2((uv.x - 0.5) * uMirror, 0.5 - uv.y) * uSize;
-    float z = (depth - uFocus) * uStrength;
+    float z = (depth - uFocus) * uStrength + uPush;
     z = min(z, uEyeDistance * 0.5); // never let anything reach the viewer's eye
 
     // Slide the point along the line from the viewer's eye, instead of straight back.
@@ -48,6 +49,7 @@ export const personVertex = /* glsl */ `
   centroid varying vec2 vUv; // see personFragment
   varying float vDepth;
   varying float vJump;
+  varying vec3 vPlace;
   ${placeInSpace}
 
   void main() {
@@ -88,7 +90,8 @@ export const personVertex = /* glsl */ `
     // Only counted well inside the person: the outline is already handled above, and
     // cutting it a second time would leave it ragged.
     vJump = max(nearest - farthest, 0.0) * wellInside;
-    gl_Position = projectionMatrix * modelViewMatrix * vec4(placeInSpace(uv, depth), 1.0);
+    vPlace = placeInSpace(uv, depth);
+    gl_Position = projectionMatrix * modelViewMatrix * vec4(vPlace, 1.0);
   }
 `;
 
@@ -96,6 +99,8 @@ export const personFragment = /* glsl */ `
   uniform sampler2D uColor;
   uniform sampler2D uVision;
   uniform float uMaxJump;
+  uniform vec2 uBoxHalf;     // half the size of the box opening, in cm
+  varying vec3 vPlace;
   // Seen edge-on, some triangles are thinner than a pixel. "centroid" makes the chip read
   // the picture strictly inside the triangle, otherwise stray dots appear on the wall.
   centroid varying vec2 vUv;
@@ -104,12 +109,79 @@ export const personFragment = /* glsl */ `
   ${paint}
 
   void main() {
+    // The person stands inside the box, so nothing may stick out through its walls.
+    if (abs(vPlace.x) > uBoxHalf.x || abs(vPlace.y) > uBoxHalf.y) discard;
     // Cut the mesh where depth jumps too sharply, instead of stretching it over the gap.
     if (vJump > uMaxJump) discard;
     // Soft scissors: fade out over the outline so hair doesn't look cut with a knife.
-    float person = smoothstep(0.45, 0.8, texture2D(uVision, vUv).g);
+    float mask = texture2D(uVision, vUv).g;
+    float person = smoothstep(0.5, 0.75, mask);
     if (person < 0.02) discard;
-    gl_FragColor = vec4(paint(texture2D(uColor, vUv).rgb, vDepth), person);
+
+    // Pixels on the outline are a blend of person and old wall, which shows up as a pale
+    // halo on a dark background. So there we borrow the color from slightly further inside.
+    // "Inside" is the direction in which the mask gets stronger.
+    vec2 pixel = 1.0 / vec2(textureSize(uVision, 0));
+    vec2 inward = vec2(
+      texture2D(uVision, vUv + vec2(pixel.x * 2.0, 0.0)).g - texture2D(uVision, vUv - vec2(pixel.x * 2.0, 0.0)).g,
+      texture2D(uVision, vUv + vec2(0.0, pixel.y * 2.0)).g - texture2D(uVision, vUv - vec2(0.0, pixel.y * 2.0)).g
+    );
+    inward /= max(length(inward), 0.001);
+    // It is only a real outline if there is background on the other side. Otherwise the AI
+    // is just a bit unsure somewhere inside the face, and we must leave the color alone.
+    float beyond = texture2D(uVision, vUv - inward * pixel * 5.0).g;
+    float onOutline = (1.0 - smoothstep(0.75, 0.98, mask)) * (1.0 - smoothstep(0.2, 0.45, beyond));
+    vec3 color = texture2D(uColor, vUv + inward * pixel * 3.0 * onOutline).rgb;
+    gl_FragColor = vec4(paint(color, vDepth), person);
+  }
+`;
+
+// ------------------------------------------------------------------- box layer
+//
+// An open box behind the screen. Our brain is very good at reading straight lines that run
+// into the distance, so the box shows at a glance what is near and what is far. Your real
+// room can't do that job when there is a sofa or a wall right behind you.
+
+export const boxVertex = /* glsl */ `
+  varying vec3 vSpot;   // position inside the box: x and y from -0.5 to 0.5, z the same
+  varying vec3 vWall;   // which wall this is
+  void main() {
+    vSpot = position;
+    vWall = abs(normal);
+    gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+  }
+`;
+
+export const boxFragment = /* glsl */ `
+  uniform vec3 uBoxSize; // cm
+  varying vec3 vSpot;
+  varying vec3 vWall;
+  ${paint}
+
+  void main() {
+    vec3 cm = vSpot * uBoxSize;
+    // Each wall is flat, so two of the three directions are enough to draw lines on it.
+    vec2 onWall = vWall.x > 0.5 ? cm.zy : vWall.y > 0.5 ? cm.xz : cm.xy;
+    vec2 wallSize = vWall.x > 0.5 ? uBoxSize.zy : vWall.y > 0.5 ? uBoxSize.xz : uBoxSize.xy;
+
+    // A line every few cm, spaced so that lines meet exactly in the corners.
+    vec2 cells = max(round(wallSize / 4.0), 1.0);
+    vec2 grid = (onWall / wallSize + 0.5) * cells;
+    vec2 toLine = abs(fract(grid - 0.5) - 0.5);
+    vec2 width = fwidth(grid);
+    vec2 lines = 1.0 - smoothstep(width * 0.6, width * 1.6, toLine);
+    float line = max(lines.x, lines.y);
+
+    float nearness = vSpot.z + 0.5; // 0 = back wall, 1 = at the glass
+    vec3 lamp = vec3(1.0, 0.72, 0.4);
+    // A soft lamp on the back wall, so the person stands out against it.
+    float glow = exp(-dot(vSpot.xy, vSpot.xy) * 5.0) * (1.0 - nearness);
+    vec3 color = mix(vec3(0.05, 0.065, 0.1), vec3(0.03, 0.038, 0.06), nearness);
+    color += lamp * (glow * 0.2 + line * mix(0.2, 0.42, nearness));
+    // A bright rim around the opening marks where the glass is.
+    color += lamp * smoothstep(0.985, 0.995, nearness);
+
+    gl_FragColor = vec4(paint(color, 0.08 + 0.4 * nearness + line * 0.06), 1.0);
   }
 `;
 

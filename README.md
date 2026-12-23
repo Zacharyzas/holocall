@@ -58,8 +58,7 @@ flowchart TD
   depth --> clean["Smooth it, so it doesn't flicker"]
   clean --> mesh["Push a grid of points forward and back to match the depth"]
   person --> mesh
-  person --> room["Remember the wall behind the person"]
-  room --> draw
+  back["Background: a 3D box, or your real room"] --> draw
   mesh --> draw["Draw the scene exactly as seen from the viewer's head"]
   face --> draw
   draw --> screen["The screen looks like a window"]

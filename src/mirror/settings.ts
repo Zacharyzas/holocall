@@ -8,8 +8,8 @@ export interface Settings {
   detail: DepthDetail;
 }
 
-const DEFAULTS: Settings = { strength: 30, smoothing: 60, edgeCut: 30, detail: 'balanced' };
-const STORAGE_KEY = 'holocall-tuning';
+const DEFAULTS: Settings = { strength: 30, smoothing: 60, edgeCut: 10, detail: 'balanced' };
+const STORAGE_KEY = 'holocall-tuning-2';
 
 const SLIDERS = [
   { key: 'strength', label: 'Depth strength', max: 80, unit: ' cm' },

@@ -23,7 +23,7 @@
     <div id="interface" hidden>
       <header class="wordmark">HoloCall</header>
 
-      <aside class="panel">
+      <aside id="panel" class="panel" hidden>
         <h2>Tuning</h2>
         <div id="sliders"></div>
         <label class="field">
@@ -44,8 +44,13 @@
           <button id="mode-turn" aria-pressed="true">Drag to turn</button>
           <button id="mode-window" aria-pressed="false">Window</button>
         </div>
+        <div class="segments">
+          <button id="background-box" aria-pressed="true">3D box</button>
+          <button id="background-room" aria-pressed="false">My room</button>
+        </div>
         <button id="depth-view" aria-pressed="false">AI depth view</button>
         <button id="recenter">Recenter</button>
+        <button id="panel-toggle" aria-expanded="false" aria-controls="panel">Tuning</button>
       </nav>
       <p id="hint" class="hint" role="status"></p>
     </div>

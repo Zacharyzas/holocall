@@ -1,11 +1,11 @@
 // Turns video + depth into a 3D scene and draws it. Knows nothing about cameras or AI,
 // so in Phase 2 the phone can reuse it as it is.
 import {
-  BufferAttribute, DataTexture, DoubleSide, FloatType, Group, LinearFilter, Mesh, MirroredRepeatWrapping,
+  BackSide, BoxGeometry, BufferAttribute, DataTexture, DoubleSide, FloatType, Group, LinearFilter, Mesh, MirroredRepeatWrapping,
   PerspectiveCamera, PlaneGeometry, RGFormat, Scene, ShaderMaterial, Texture, WebGLRenderer,
 } from 'three';
 import { RoomMemory } from './roomMemory';
-import { personFragment, personVertex, roomFragment, roomVertex } from './shaders';
+import { boxFragment, boxVertex, personFragment, personVertex, roomFragment, roomVertex } from './shaders';
 import { aimThroughWindow, type Point3 } from './windowCamera';
 
 /** The viewing distance at which the 3D picture matches the plain video exactly. */
@@ -16,6 +16,12 @@ const CM_PER_CSS_PIXEL = 0.0197;
 const OVERSCAN = 1.06;
 // How far the room mesh continues past the video, as a share of its size.
 const ROOM_BORDER = 0.35;
+const BOX_DEPTH_CM = 34;
+// The person stands this far behind the glass when the box is shown.
+const PERSON_BEHIND_GLASS_CM = 9;
+
+/** What to show behind the person: a clean 3D box, or the real room. */
+export type Background = 'box' | 'room';
 
 export interface HologramFrame {
   bitmap: ImageBitmap;
@@ -30,12 +36,18 @@ export class Hologram {
   readonly eye: Point3 = { x: 0, y: 0, z: EYE_DISTANCE_CM };
   /** How far the whole scene is turned by dragging (radians). */
   readonly turn = { x: 0, y: 0 };
+  /** 1 = the opening fills the screen exactly. Smaller shows the whole box from outside. */
+  zoom = 1;
 
   private renderer: WebGLRenderer;
   private scene = new Scene();
   private camera = new PerspectiveCamera();
   private turntable = new Group();
   private room: RoomMemory;
+  private roomLayer: Mesh;
+  private box: Mesh;
+  private boxSize = { value: { x: 1, y: 1, z: BOX_DEPTH_CM } };
+  private background: Background = 'box';
   private hasFrame = false;
   private memoryIsStale = false;
   private windowSize = { width: 1, height: 1 };
@@ -52,13 +64,24 @@ export class Hologram {
     uDepthView: { value: 0 },
     uScreenWidth: { value: 1 },
     uMaxJump: { value: 0.2 },
+    uPush: { value: 0 },
+    uBoxHalf: { value: { x: 1, y: 1 } },
   };
 
   constructor(private canvas: HTMLCanvasElement) {
     this.renderer = new WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
     this.room = new RoomMemory(this.shared.uColor, this.shared.uVision);
 
-    const roomLayer = new Mesh(
+    this.box = new Mesh(
+      new BoxGeometry(1, 1, 1),
+      new ShaderMaterial({
+        vertexShader: boxVertex,
+        fragmentShader: boxFragment,
+        side: BackSide, // draw only the inside, so we look in through the open front
+        uniforms: { ...this.shared, uBoxSize: this.boxSize },
+      }),
+    );
+    this.roomLayer = new Mesh(
       videoGrid(240, 160, ROOM_BORDER),
       new ShaderMaterial({
         vertexShader: roomVertex,
@@ -81,24 +104,33 @@ export class Hologram {
         uniforms: this.shared,
       }),
     );
-    // The room must be painted first, so the person's soft outline can blend over it.
-    roomLayer.renderOrder = 0;
+    // The background must be painted first, so the person's soft outline can blend over it.
+    this.box.renderOrder = this.roomLayer.renderOrder = 0;
     personLayer.renderOrder = 1;
-    for (const layer of [roomLayer, personLayer]) {
+    for (const layer of [this.box, this.roomLayer, personLayer]) {
       // The shader moves the points, so three.js can't know whether they are on screen.
       layer.frustumCulled = false;
       this.turntable.add(layer);
     }
     this.scene.add(this.turntable);
+    this.setBackground(this.background);
+  }
+
+  setBackground(background: Background) {
+    this.background = background;
+    this.box.visible = background === 'box';
+    this.roomLayer.visible = background === 'room';
+    this.shared.uPush.value = background === 'box' ? -PERSON_BEHIND_GLASS_CM : 0;
+    this.forgetRoom();
   }
 
   setStrength(cm: number) {
     this.shared.uStrength.value = cm;
   }
 
-  /** 0 = cut almost nothing, 1 = cut at the smallest jump. */
+  /** 0 = never cut, 1 = cut at the smallest jump. */
   setEdgeCut(amount: number) {
-    this.shared.uMaxJump.value = 0.5 * (1 - amount) ** 2 + 0.015;
+    this.shared.uMaxJump.value = (1 - amount) ** 2 + 0.015;
   }
 
   setDepthView(amount: number) {
@@ -144,18 +176,20 @@ export class Hologram {
   render() {
     this.fitToScreen();
     if (!this.hasFrame) return;
-    if (this.memoryIsStale) {
+    if (this.memoryIsStale && this.background === 'room') {
       this.room.update(this.renderer);
       this.memoryIsStale = false;
     }
     this.turntable.rotation.set(this.turn.x, this.turn.y, 0);
+    this.turntable.scale.setScalar(this.zoom);
     aimThroughWindow(this.camera, this.eye, this.windowSize.width, this.windowSize.height);
     this.renderer.render(this.scene, this.camera);
   }
 
   private fitToScreen() {
     const { clientWidth: width, clientHeight: height } = this.canvas;
-    const pixelRatio = Math.min(window.devicePixelRatio, 2);
+    // Full Retina sharpness costs almost twice the work, and the webcam isn't that sharp.
+    const pixelRatio = Math.min(window.devicePixelRatio, 1.5);
     if (this.canvas.width !== Math.floor(width * pixelRatio) || this.canvas.height !== Math.floor(height * pixelRatio)) {
       this.renderer.setPixelRatio(pixelRatio);
       this.renderer.setSize(width, height, false);
@@ -163,6 +197,15 @@ export class Hologram {
     this.shared.uScreenWidth.value = this.canvas.width;
     this.windowSize.width = width * CM_PER_CSS_PIXEL;
     this.windowSize.height = height * CM_PER_CSS_PIXEL;
+
+    // The box opening is exactly the size of the screen. That is what makes the screen
+    // edges feel like a real window frame.
+    const { width: w, height: h } = this.windowSize;
+    this.boxSize.value = { x: w, y: h, z: BOX_DEPTH_CM };
+    this.box.scale.set(w, h, BOX_DEPTH_CM);
+    this.box.position.z = -BOX_DEPTH_CM / 2;
+    const inBox = this.background === 'box';
+    this.shared.uBoxHalf.value = inBox ? { x: w / 2, y: h / 2 } : { x: 1e6, y: 1e6 };
 
     // Make the video cover the whole window, like a "fill" wallpaper.
     const bitmap = this.shared.uColor.value.image as ImageBitmap | null;

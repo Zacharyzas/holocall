@@ -38,6 +38,7 @@ button, select {
 button:hover { background: rgb(255 255 255 / 0.08); }
 button:disabled { opacity: 0.55; cursor: default; }
 :focus-visible { outline: 2px solid var(--lamp); outline-offset: 2px; }
+button[aria-expanded='true'] { background: rgb(255 255 255 / 0.12); }
 button[aria-pressed='true'] { background: var(--lamp); color: #22160a; font-weight: 600; }
 
 .primary { background: var(--lamp); color: #22160a; font-weight: 650; min-height: 48px; padding: 0 26px; }

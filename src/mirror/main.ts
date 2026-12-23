@@ -2,7 +2,7 @@
 // This file only connects the parts. The interesting work is in ai/, tracking/ and render/.
 import { VisionClient } from '../ai/visionClient';
 import { startCamera } from '../camera';
-import { Hologram } from '../render/hologram';
+import { Hologram, type Background } from '../render/hologram';
 import { describeHead, HeadTracker } from '../tracking/headTracker';
 import { DebugPanel, RateCounter } from '../ui/debugPanel';
 import { setUpSettings } from './settings';
@@ -15,8 +15,8 @@ const startButton = $<HTMLButtonElement>('start');
 const status = $('status');
 
 const HINTS: Record<ViewMode, string> = {
-  turn: 'Drag the picture to look around yourself',
-  window: 'Move your head slowly from side to side',
+  turn: 'Drag to look around yourself',
+  window: 'The screen is now a window. Move your head from side to side',
 };
 
 let failed = false;
@@ -105,6 +105,16 @@ async function run(say: (message: string) => void) {
     controls.recenter();
     hologram.forgetRoom();
   });
+  const setBackground = (background: Background) => {
+    hologram.setBackground(background);
+    controls.turnZoom = background === 'box' ? 0.8 : 1;
+    $('background-box').setAttribute('aria-pressed', String(background === 'box'));
+    $('background-room').setAttribute('aria-pressed', String(background === 'room'));
+  };
+  $('background-box').addEventListener('click', () => setBackground('box'));
+  $('background-room').addEventListener('click', () => setBackground('room'));
+  setBackground('box');
+
   stage.classList.add('draggable');
   setMode('turn');
 
@@ -113,6 +123,12 @@ async function run(say: (message: string) => void) {
   $('depth-view').addEventListener('click', () => {
     showDepth = !showDepth;
     $('depth-view').setAttribute('aria-pressed', String(showDepth));
+  });
+
+  $('panel-toggle').addEventListener('click', () => {
+    const open = $('panel').hidden;
+    $('panel').hidden = !open;
+    $('panel-toggle').setAttribute('aria-expanded', String(open));
   });
 
   // Press H to hide all buttons, for a clean recording.
