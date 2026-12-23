@@ -1,0 +1,27 @@
+{
+  "name": "holocall",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Video calls where the other person looks 3D, like they are behind a window.",
+  "type": "module",
+  "engines": {
+    "node": ">=20.19"
+  },
+  "scripts": {
+    "setup": "node scripts/setup-assets.mjs",
+    "start": "npm run setup && vite",
+    "check": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@huggingface/transformers": "^4.3.2",
+    "@mediapipe/tasks-vision": "^1.5.0",
+    "three": "^0.188.0"
+  },
+  "devDependencies": {
+    "@types/node": "^22.20.8",
+    "@types/three": "^0.188.0",
+    "@vitejs/plugin-basic-ssl": "^2.3.0",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.5"
+  }
+}

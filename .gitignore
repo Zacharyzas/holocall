@@ -1,0 +1,7 @@
+node_modules/
+dist/
+.DS_Store
+*.log
+
+# Large AI files. "npm run setup" (part of "npm start") downloads or copies them.
+public/ai/
